@@ -64,7 +64,9 @@ function server() {
     title: 'SQL',
     description: `Run any SQL on this Postgres database and get the rows or the error. Reads, writes and schema changes are all fine. You own this database and should shape it as you see fit: fix and reshape data, add columns, tables, views and indexes, edit notes, build charts. It is backed up nightly. Several statements can go in one call; each call is its own connection, so keep a transaction inside one call.
 
-The charts table is the user's dashboard at /health, shown by position; changes appear on the next load. Each row has a title, sql, type and options:
+The exercises table says which muscles each exercise works, for the body map on the user's page at /health. Add a row whenever a new exercise name appears.
+
+The charts table is the user's dashboard on the same page, shown by position; changes appear on the next load. Each row has a title, sql, type and options:
 - line, bar: the first column is x, every other numeric column is a line or set of bars. Options, all optional: x, y (column names), series (column whose values become separate lines), split (column whose values become separate small charts), label (column shown in tooltips), chart (raw Chart.js config, merged in).
 - table: the rows. number: the first value, big; options.unit follows it.
 - html: options.html, or the first value returned, in a sandboxed frame where scripts run and the result is the global "rows". options.height in pixels.`,

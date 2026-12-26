@@ -10,6 +10,10 @@
   :root { --series: #257de0 #f47230 #00b894 #f2a600 #ee7fac #008a17 #6a4ce2 #ec4647 }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --series: #338ced #e76624 #00a888 #d28e05 #e24d8b #0aac23 #9887ef #eb6263 } }
   :root[data-theme="dark"] { --series: #338ced #e76624 #00a888 #d28e05 #e24d8b #0aac23 #9887ef #eb6263 }
+  :root { --l0: #a30f2d; --l1: #e4571b; --l2: #f7ae1e; --l3: #f7ecc0; --l4: #2a8fd8; --l5: #b9b5b2; --skin: #d9d7d4; --tendon: #f1ebe0; --glow: #ffffff; --accent: #257de0; --wash: #f6f6f6 }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --l5: #58555a; --skin: #3a3a3c; --tendon: #8d877c; --glow: #ffffff; --accent: #338ced; --wash: #1c1c1c } }
+  :root[data-theme="dark"] { --l5: #58555a; --skin: #3a3a3c; --tendon: #8d877c; --glow: #ffffff; --accent: #338ced; --wash: #1c1c1c }
+  .content-block.wide { max-width: 64rem }
   .page-shell { padding: 1.5rem 1.25rem 4rem }
   .section-nav { margin-bottom: 1rem; justify-content: space-between }
   .site-title { margin: 0 }
@@ -38,6 +42,42 @@
   .entry { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--rule); padding: .6rem 0; cursor: pointer; overflow-wrap: anywhere; white-space: pre-line }
   .meta { font-size: .8rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
   form { padding: .75rem 0 }
+  .small { font-size: .8rem }
+  .grow { flex: 1; min-width: 0 } .grow > .small { display: block }
+  .chips { display: flex; flex-wrap: wrap; gap: .35rem; margin: .35rem 0 0 }
+  .chip { font: inherit; font-size: .85rem; line-height: 1.3; color: var(--fg); background: var(--wash); border: 1px solid transparent; border-radius: 99px; padding: .3rem .7rem }
+  button.chip { cursor: pointer } button.chip:hover, .chip[aria-pressed="true"] { border-color: var(--fg) }
+  #recovery { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem 3rem; margin-top: 1.5rem; scroll-margin-top: 1rem }
+  #recovery[hidden] { display: none }
+  #stage { position: relative; min-width: 0 }
+  #body { position: relative; height: 38rem; display: grid; place-items: center }
+  #body canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab } #body canvas:active { cursor: grabbing }
+  #views { display: flex; justify-content: center; align-items: center; gap: .35rem }
+  .level0 { --c: var(--l0) } .level1 { --c: var(--l1) } .level2 { --c: var(--l2) } .level3 { --c: var(--l3) } .level4 { --c: var(--l4) } .level5 { --c: var(--l5) }
+  .dot { display: inline-block; flex: none; width: .8rem; height: .8rem; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 25%, transparent); margin-right: .6rem }
+  #panel { min-height: 31rem } #panel h3 { margin: 0; font-size: 1.25rem } #panel > p { margin: .15rem 0 .9rem }
+  .level { display: flex; align-items: baseline; padding: .6rem 0; border-top: 1px solid var(--rule) } .level p { margin: 0 } .level.empty { color: var(--muted); padding: .3rem 0 }
+  .crumbs { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem }
+  .row, .card { display: flex; align-items: center; gap: 1rem; width: 100%; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-top: 1px solid var(--rule); padding: .6rem 0; cursor: pointer }
+  .row:hover { background: var(--wash) } .row .spark { width: 7rem; flex: none }
+  .spark { display: block; width: 100%; height: auto; overflow: visible } .spark polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+  .spark polygon { fill: var(--accent); opacity: .1 } .spark circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2 } .spark circle.other { fill: var(--bg); stroke: var(--accent); stroke-width: 1.5 }
+  .weeks { display: flex; align-items: flex-end; gap: 2px; height: 56px; border-bottom: 1px solid var(--rule) } .week { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center } .week i { width: 100%; max-width: 24px; background: var(--accent); border-radius: 4px 4px 0 0 }
+  #panel h4 { margin: 1.25rem 0 .5rem }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 0 0 1rem } .stats > div { display: flex; flex-direction: column } .stats b { font-size: 1.35rem; line-height: 1.3; font-weight: 600 }
+  .tabs { display: flex; gap: .35rem; margin-bottom: .75rem } .session { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; padding: .35rem 0; border-bottom: 1px solid var(--rule) } .session .chips { justify-content: flex-end; margin: 0 }
+  #time { grid-column: 1 / -1; min-width: 0 }
+  .controls { display: flex; align-items: center; gap: .75rem; margin-bottom: .5rem } .controls input { flex: 1; min-width: 4rem; margin: 0; padding: 0; border: 0; accent-color: var(--accent) } #asof { font-variant-numeric: tabular-nums; min-width: 9.5rem }
+  #calendar { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 12px); grid-auto-columns: 12px; gap: 3px; overflow-x: auto; padding: 1.3rem 2px 4px }
+  .cell { position: relative; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 3px; background: var(--wash) } button.cell { cursor: pointer }
+  .n1 { background: color-mix(in oklab, var(--accent) 45%, var(--bg)) } .n2 { background: color-mix(in oklab, var(--accent) 72%, var(--bg)) } .n3 { background: var(--accent) } .cell.now { outline: 2px solid var(--fg); outline-offset: 1px }
+  .cell[data-month]::before { content: attr(data-month); position: absolute; top: -1.15rem; left: 0; font: 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--muted) }
+  #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr)); gap: 0 2.5rem }
+  .card { align-items: flex-start; padding: 1rem 0 } .card:hover strong { text-decoration: underline; text-underline-offset: .2em } .thumb { width: 6.25rem; height: 6.25rem; flex: none; border-radius: 10px; background: var(--wash) }
+  .card strong { display: block; font-weight: 600; line-height: 1.3 } .card .spark { margin: .4rem 0 .25rem } .ends { display: flex; justify-content: space-between } .ends > span { display: flex; flex-direction: column; line-height: 1.35 } .ends > span:last-child { text-align: right } .ends b { font-weight: 600 }
+  .tip { position: fixed; z-index: 9; pointer-events: none; font-size: .8rem; background: var(--fg); color: var(--bg); padding: .3rem .6rem; border-radius: 6px; max-width: 18rem } .tip[hidden] { display: none }
+  .group { padding: .6rem 0; border-bottom: 1px solid var(--rule) } .group .chips { margin-top: .3rem }
+  @media (max-width: 760px) { #recovery { grid-template-columns: 1fr } #panel { min-height: 0 } #body { height: 30rem } #asof { min-width: 0; font-size: .85rem } }
 </style>
 </head>
 <body>
@@ -45,13 +85,22 @@
   <nav class="section-nav"><span class="site-title">Health</span>
     <button class="section-button theme-toggle" id="theme" type="button"><span class="when-light">dark mode</span><span class="when-dark">light mode</span></button></nav>
   <form id="add"><textarea name="text" placeholder="anything" aria-label="New entry" required></textarea><button class="button">Save</button></form>
-  <div id="charts"></div>
+  <section id="recovery" hidden>
+    <div id="stage"><div id="body"></div><div id="views"><button class="chip" id="front" type="button">Front</button><button class="chip" id="back" type="button">Back</button><span class="muted small">Drag to turn, tap a muscle. <a class="muted" href="/health/body.LICENSE.md">Z-Anatomy, CC BY-SA</a></span></div></div>
+    <div id="panel"></div>
+    <div id="time"><div class="controls"><button class="button" id="play" type="button">Replay</button><input type="range" id="scrub" aria-label="Go to a day"><span id="asof" class="muted"></span><button class="section-button" id="today" type="button" hidden>today</button></div><div id="calendar"></div></div>
+  </section>
+  <section id="lifts" hidden><h2>Lifts</h2><div id="cards"></div></section>
+  <h2>Charts</h2><div id="charts"></div>
   <h2>Entries</h2><div id="entries"></div><button class="button" id="more" type="button">More</button>
   <h2>Notes</h2><div id="notes"></div>
   <p class="muted" id="backup"></p>
 </div></main>
 <script src="/health/chart.umd.min.js"></script>
 <script src="/health/chartjs-adapter-date-fns.bundle.min.js"></script>
+<script type="importmap">{ "imports": { "three": "/health/three/build/three.module.js", "three/addons/": "/health/three/examples/jsm/" } }</script>
+<script type="module" src="/health/body3d.js"></script>
+<script src="/health/lifts.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -91,6 +140,7 @@ function plot(type, rows, o, all = rows) {
       datasets: lines.map(([label, rs, y], i) => ({
         label, data: rs.map(r => ({ x: time ? +day(r[x]) : shortDay(r[x]), y: r[y], row: r })),
         borderColor: colors[i] || muted, backgroundColor: colors[i] || muted, pointBorderColor: bg,
+        ...(o.points && { pointBackgroundColor: o.points.map(hollow => hollow ? bg : colors[i]), pointBorderColor: o.points.map(hollow => hollow ? colors[i] : bg) }),
         ...(type === 'bar' ? { maxBarThickness: 24, borderRadius: 4 } : { borderWidth: 2, pointRadius: o.split ? 2 : 4, pointHoverRadius: 5, pointBorderWidth: o.split ? 0 : 2, spanGaps: true }),
       })),
     },
@@ -158,13 +208,21 @@ function showEntries(entries) {
   $('more').hidden = entries.length < count;
   $('entries').replaceChildren(...groups(entries.map(e => ({ ...e, day: new Date(e.at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) })), 'day').flatMap(([day, list]) => [
     el('h3', {}, day),
-    ...list.map(({ day, ...entry }) => {
+    // Sets of the same lift sit on one line; tap one to edit it.
+    ...Object.values(Object.groupBy(list, e => e.kind === 'set' && e.data?.exercise && e.data.reps ? 'set ' + e.data.exercise : e.id)).flatMap(group => {
+      if (!group[0].data?.exercise || !group[0].data.reps || group[0].kind !== 'set') return group.map(entryRow);
+      const sets = group.toReversed(), notes = [...new Set(sets.flatMap(e => [e.data.location, e.data.note]).filter(Boolean))];
+      const line = el('div', { className: 'group' }, show(group[0].data.exercise), notes.length ? el('span', { className: 'meta' }, notes.join(' · ')) : '',
+        el('div', { className: 'chips' }, ...sets.map(({ day, ...e }) => button('chip', () => editEntry(line, e), `${e.data.weight_lbs ?? ''} × ${e.data.reps}${e.data.side ? ' ' + e.data.side : ''}`))));
+      return [line];
+    })]));
+}
+function entryRow({ day, ...entry }) {
       const { id, at, kind, text, data, ...rest } = entry; // rest: columns the agent added
       const fields = data?.constructor === Object ? { ...data, ...rest } : { data, ...rest };
       const meta = [kind, ...Object.entries(fields).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${show(v)}`)].join(' · ');
       const row = el('button', { className: 'entry', type: 'button', onclick: () => editEntry(row, entry) }, show(text), el('span', { className: 'meta' }, meta));
       return row;
-    })]));
 }
 
 // Notes
@@ -182,10 +240,10 @@ async function act(form, change) {
   try { await change(); await load() } catch (e) { form.append(error(e.message)); return false }
   return true;
 }
-let count = 50, charts;
+let count = 60, charts;
 async function load() {
   const data = await api('data?entries=' + count);
-  showEntries(data.entries); showNotes(data.notes); showCharts(charts = data.charts);
+  showEntries(data.entries); showNotes(data.notes); showCharts(charts = data.charts); showLifts().catch(e => { $('recovery').hidden = false; $('panel').replaceChildren(error(e.message)) });
   $('backup').textContent = data.backup ? `Last backup: ${data.backup}` : 'No backup yet.';
 }
 $('add').onsubmit = async e => { e.preventDefault(); const form = e.target; if (await act(form, () => api('entries', 'POST', { text: form.text.value }))) form.reset() };
@@ -195,9 +253,10 @@ $('theme').onclick = () => {
   const next = (document.documentElement.dataset.theme || (dark.matches ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
   try { localStorage.theme = next } catch {}
-  showCharts(charts);
+  showCharts(charts); buildCards(); render();
 };
-dark.onchange = () => showCharts(charts);
+dark.onchange = () => { showCharts(charts); buildCards(); render() };
+startLifts();
 load().catch(e => $('charts').replaceChildren(error(e.message)));
 </script>
 </body>

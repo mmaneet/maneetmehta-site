@@ -50,6 +50,18 @@ app.get('/health', (req, res) => signIn(res).sendFile('page.html', { root: impor
 for (const file of ['chart.js/dist/chart.umd.min.js', 'chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js'])
   app.get(`/health/${file.split('/').pop()}`, (req, res) => res.sendFile(file, { root: `${import.meta.dirname}/node_modules`, maxAge: '1d' }));
 
+// Big files: the browser keeps a copy and only asks whether it changed.
+const keep = (req, res, next) => { res.set('Cache-Control', 'private, no-cache'); next() };
+for (const file of ['body.glb', 'body.LICENSE.md', 'body3d.js', 'lifts.js']) app.get(`/health/${file}`, keep, (req, res) => res.sendFile(file, { root: import.meta.dirname, cacheControl: false }));
+app.use('/health/three', keep, express.static(`${import.meta.dirname}/node_modules/three`, { cacheControl: false }));
+
+app.get('/health/lifts', async (req, res) => {
+  const [sets, exercises] = await Promise.all([
+    rows("select id, at, data from entries where kind = 'set' and data ? 'exercise' order by at, id"),
+    rows('select name, muscles from exercises'),
+  ]);
+  res.json({ sets, exercises });
+});
 app.get('/health/data', async (req, res) => {
   const [entries, notes, charts, backup] = await Promise.all([
     rows('select * from entries order by at desc, id desc limit $1', [Number(req.query.entries) || 50]),

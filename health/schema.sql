@@ -18,6 +18,21 @@ create table charts (
 );
 comment on column entries.at is 'Imported history with only a date sits at noon New York time: for those rows the time of day is a placeholder, not a fact. Real times are in data.reported_at_utc.';
 
+create table exercises (name text primary key, muscles jsonb not null);
+comment on table exercises is 'What each exercise works, for the body map: {"chest": 1, "triceps": 0.5}, where 1 is worked directly and 0.5 helps. name must match data.exercise on set entries. Add a row when a new exercise appears. Muscles: chest, front delts, side delts, rear delts, traps, upper back, lats, lower back, biceps, triceps, forearms, abs, obliques, serratus, glutes, quads, hamstrings, adductors, calves, shins.';
+insert into exercises values
+('Incline Bench Press (Dumbbell)', '{"chest": 1, "front delts": 0.5, "triceps": 0.5}'),
+('Chest Fly (Pec-Deck)', '{"chest": 1, "front delts": 0.5}'),
+('Single Arm Cable Lateral Raise', '{"side delts": 1}'),
+('Overhead Triceps Extension (Cable)', '{"triceps": 1}'),
+('Single Arm Tricep Pushdown', '{"triceps": 1}'),
+('Chest Supported Row (Plate-Loaded)', '{"upper back": 1, "lats": 1, "rear delts": 0.5, "biceps": 0.5}'),
+('Seated Row (Selectorized Machine)', '{"upper back": 1, "lats": 1, "rear delts": 0.5, "biceps": 0.5}'),
+('Lat Pulldown (Machine)', '{"lats": 1, "upper back": 0.5, "biceps": 0.5}'),
+('High Row (Plate-Loaded)', '{"rear delts": 1, "upper back": 1, "lats": 0.5, "biceps": 0.5}'),
+('Seated Hammer Curl (Dumbbell)', '{"biceps": 1, "forearms": 0.5}'),
+('Single Arm Preacher Curl (Dumbbell)', '{"biceps": 1, "forearms": 0.5}');
+
 insert into charts (position, title, type, options, sql) values
 (1, 'Sessions per week', 'bar', '{}', $$
 select week::date as week, count(distinct day) as sessions
