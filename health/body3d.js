@@ -45,7 +45,7 @@ function thumbnail(works) {
   const was = Object.values(parts).map(m => [m.material, m.material.color.clone(), m.material.emissiveIntensity]);
   for (const [name, mesh] of Object.entries(parts)) {
     mesh.material.emissiveIntensity = 0;
-    mesh.material.color.copy(works[name] ? color('--accent').lerp(color('--l5'), works[name] >= 1 ? 0 : 0.6) : color(name === 'tendon' ? '--l5' : '--skin'));
+    mesh.material.color.copy(works[name] ? color('--l1').lerp(color('--l5'), works[name] >= 1 ? 0 : 0.6) : color(name === 'tendon' ? '--l5' : '--skin'));
   }
   const { position, quaternion, fov, aspect } = camera.clone(), y = main.length ? Math.max(0.5, Math.min(1.32, middle[main[0]].y)) : HEIGHT;
   Object.assign(camera, { fov: 24, aspect: 1 }).updateProjectionMatrix();
