@@ -15,6 +15,15 @@
 		}
 	}
 
+	# Private MCP server for text messages, proxied to the texts service. It has its own login.
+	# Listed before health, whose /.well-known wildcards would otherwise catch these two.
+	@texts path /texts/* /.well-known/oauth-protected-resource/texts/* /.well-known/oauth-authorization-server/texts
+	handle @texts {
+		reverse_proxy {$TEXTS_UPSTREAM:http://texts.railway.internal:3000} {
+			header_up Host {host}
+		}
+	}
+
 	# Private health tracker and its MCP server, proxied to the health service the same way.
 	# It has its own login. The two /.well-known paths are its OAuth discovery documents.
 	@health path /health /health/* /.well-known/oauth-protected-resource* /.well-known/oauth-authorization-server*
