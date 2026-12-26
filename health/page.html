@@ -10,9 +10,9 @@
   :root { --series: #257de0 #f47230 #00b894 #f2a600 #ee7fac #008a17 #6a4ce2 #ec4647 }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --series: #338ced #e76624 #00a888 #d28e05 #e24d8b #0aac23 #9887ef #eb6263 } }
   :root[data-theme="dark"] { --series: #338ced #e76624 #00a888 #d28e05 #e24d8b #0aac23 #9887ef #eb6263 }
-  :root { --l0: #7d0a1c; --l1: #bd1a30; --l2: #e2525c; --l3: #f09297; --l4: #f7c8c8; --l5: #b9b5b2; --skin: #d9d7d4; --tendon: #f1ebe0; --glow: #ffffff; --accent: #257de0; --wash: #f6f6f6 }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --l0: #ff4a52; --l1: #d32f3c; --l2: #a42531; --l3: #7a2029; --l4: #58202a; --l5: #58555a; --skin: #3a3a3c; --tendon: #8d877c; --glow: #ffffff; --accent: #338ced; --wash: #1c1c1c } }
-  :root[data-theme="dark"] { --l0: #ff4a52; --l1: #d32f3c; --l2: #a42531; --l3: #7a2029; --l4: #58202a; --l5: #58555a; --skin: #3a3a3c; --tendon: #8d877c; --glow: #ffffff; --accent: #338ced; --wash: #1c1c1c }
+  :root { --l0: #7d0a1c; --l1: #bd1a30; --l2: #e2525c; --l3: #f09297; --l4: #ffffff; --l5: #8f8a88; --skin: #d9d7d4; --ghost: #f6f4f3; --accent: #257de0; --wash: #f6f6f6 }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --l0: #cf0a22; --l1: #ea3a45; --l2: #f3777b; --l3: #f9b4b3; --l4: #ffffff; --l5: #a9a5ad; --skin: #3a3a3c; --ghost: #2a2a2d; --accent: #338ced; --wash: #1c1c1c } }
+  :root[data-theme="dark"] { --l0: #cf0a22; --l1: #ea3a45; --l2: #f3777b; --l3: #f9b4b3; --l4: #ffffff; --l5: #a9a5ad; --skin: #3a3a3c; --ghost: #2a2a2d; --accent: #338ced; --wash: #1c1c1c }
   .content-block.wide { max-width: 64rem }
   .page-shell { padding: 1.5rem 1.25rem 4rem }
   .section-nav { margin-bottom: 1rem; justify-content: space-between }
@@ -54,7 +54,7 @@
   #body canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab } #body canvas:active { cursor: grabbing }
   #views { display: flex; justify-content: center; align-items: center; gap: .35rem }
   .level0 { --c: var(--l0) } .level1 { --c: var(--l1) } .level2 { --c: var(--l2) } .level3 { --c: var(--l3) } .level4 { --c: var(--l4) } .level5 { --c: var(--l5) }
-  .dot { display: inline-block; flex: none; width: .8rem; height: .8rem; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 25%, transparent); margin-right: .6rem }
+  .dot { display: inline-block; flex: none; width: .8rem; height: .8rem; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 25%, transparent); margin-right: .6rem } .dot.level5 { background: repeating-linear-gradient(45deg, var(--c) 0 1px, transparent 1px 3px) }
   #panel { min-height: 31rem } #panel h3 { margin: 0; font-size: 1.25rem } #panel > p { margin: .15rem 0 .9rem }
   .level { display: flex; align-items: baseline; padding: .6rem 0; border-top: 1px solid var(--rule) } .level p { margin: 0 } .level.empty { color: var(--muted); padding: .3rem 0 }
   .crumbs { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem }

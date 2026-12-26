@@ -12,8 +12,9 @@ const VIEW = {
 };
 const HEIGHT = 0.87, FAR = 4.6;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
+const GHOST = 0.32; // how solid the parts with nothing logged are
 const holder = document.getElementById('body');
-const parts = {}, middle = {};
+const parts = {}, middle = {}, wires = {};
 let renderer, scene, camera, controls, look = {}, flight, dirty = true, onScreen = true, touched = still.matches;
 
 const color = name => new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue(name).trim());
@@ -27,14 +28,45 @@ function fly(degrees, height = HEIGHT, distance = FAR) {
   flight = { from, to, fromY: controls.target.y, toY: height, start: performance.now(), length: still.matches ? 1 : 900 };
 }
 
+// A coarse wire cage around a part: its corners gathered into a grid, and every edge between two grid cells drawn once.
+function cage(mesh, size = 0.026) {
+  const { position } = mesh.geometry.attributes, index = mesh.geometry.index.array, v = new THREE.Vector3(), cells = new Map(), edges = new Set(), line = [];
+  const cell = Array.from({ length: position.count }, (_, i) => {
+    v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+    const key = [v.x, v.y, v.z].map(n => Math.round(n / size)).join();
+    if (!cells.has(key)) cells.set(key, { id: cells.size, sum: new THREE.Vector3(), n: 0 });
+    const c = cells.get(key);
+    c.sum.add(v); c.n++;
+    return c;
+  });
+  for (let i = 0; i < index.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+    const [from, to] = [cell[index[i + a]], cell[index[i + b]]].sort((x, y) => x.id - y.id), key = from.id * 1e5 + to.id;
+    if (from === to || edges.has(key)) continue;
+    edges.add(key);
+    for (const c of [from, to]) line.push(...c.sum.clone().divideScalar(c.n));
+  }
+  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(line, 3)), new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }));
+  lines.renderOrder = 2;
+  return lines;
+}
+// Solid parts hide what is behind them; ghosts are drawn after them and hide nothing.
+function solidity(mesh, opacity) {
+  mesh.material.opacity = opacity;
+  mesh.material.depthWrite = opacity > 0.6;
+  mesh.renderOrder = opacity > 0.6 ? 0 : 1;
+  if (wires[mesh.name]) { wires[mesh.name].visible = opacity < 0.95; wires[mesh.name].material.opacity = 0.3 * (1 - opacity) }
+}
+
 // levels: {muscle: 0-5}, focus: the muscles to light up, {muscle: share}, or null for all of them.
 function paint(levels, focus) {
-  const skin = color('--skin'), glow = color('--glow');
+  const skin = color('--skin');
   for (const [name, mesh] of Object.entries(parts)) {
-    const level = levels[name] ?? 5, lit = !focus || focus[name];
-    const base = name === 'skin' || name === 'rest' ? skin : name === 'tendon' ? color('--tendon') : color(`--l${level}`);
-    look[name] = { color: lit || name === 'skin' || name === 'rest' ? base.clone() : base.clone().lerp(skin, name === 'tendon' ? 0.6 : 0.82), glow: focus?.[name] ? 0.16 * focus[name] : 0, hot: level === 0 && lit };
-    mesh.material.emissive.copy(level === 0 && !focus ? color('--l0') : glow);
+    const level = levels[name] ?? 5, lit = !focus || focus[name], ghost = level === 5 && !focus?.[name];
+    const base = color(ghost ? '--ghost' : `--l${level}`);
+    wires[name]?.material.color.copy(color('--l5'));
+    look[name] = { color: lit || ghost ? base : base.lerp(skin, 0.82), glow: focus?.[name] ? 0.16 * focus[name] : 0, hot: level === 0 && lit, opacity: ghost ? GHOST : level === 5 ? 0.7 : 1 };
+    // Glow in the muscle's own color: a lighter red would read as less sore.
+    mesh.material.emissive.copy(color(`--l${level}`));
   }
   dirty = true;
 }
@@ -42,9 +74,10 @@ function paint(levels, focus) {
 // A small picture of the body with some muscles lit, for the cards.
 function thumbnail(works) {
   const main = Object.keys(works).sort((a, b) => works[b] - works[a]).filter(m => middle[m]), size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
-  const was = Object.values(parts).map(m => [m.material, m.material.color.clone(), m.material.emissiveIntensity]);
+  const was = Object.values(parts).map(m => [m.material, m.material.color.clone(), m.material.emissiveIntensity, m, m.material.opacity]);
   for (const [name, mesh] of Object.entries(parts)) {
     mesh.material.emissiveIntensity = 0;
+    solidity(mesh, 1);
     mesh.material.color.copy(works[name] ? color('--l1').lerp(color('--l5'), works[name] >= 1 ? 0 : 0.6) : color(name === 'tendon' ? '--l5' : '--skin'));
   }
   const { position, quaternion, fov, aspect } = camera.clone(), y = main.length ? Math.max(0.5, Math.min(1.32, middle[main[0]].y)) : HEIGHT;
@@ -56,7 +89,7 @@ function thumbnail(works) {
   renderer.render(scene, camera);
   const canvas = Object.assign(document.createElement('canvas'), { width: 224, height: 224, className: 'thumb' });
   canvas.getContext('2d').drawImage(renderer.domElement, 0, 0);
-  for (const [material, c, e] of was) { material.color.copy(c); material.emissiveIntensity = e }
+  for (const [material, c, e, mesh, opacity] of was) { material.color.copy(c); material.emissiveIntensity = e; solidity(mesh, opacity) }
   camera.position.copy(position);
   camera.quaternion.copy(quaternion);
   Object.assign(camera, { fov, aspect }).updateProjectionMatrix();
@@ -85,6 +118,8 @@ function frame(now) {
     const c = mesh.material.color, glow = want.glow + (want.hot ? 0.12 + 0.4 * beat : 0);
     if (Math.abs(c.r - want.color.r) + Math.abs(c.g - want.color.g) + Math.abs(c.b - want.color.b) > 0.002) { c.lerp(want.color, still.matches ? 1 : 0.16); dirty = true }
     if (Math.abs(mesh.material.emissiveIntensity - glow) > 0.004) { mesh.material.emissiveIntensity += (glow - mesh.material.emissiveIntensity) * (still.matches ? 1 : 0.2); dirty = true }
+    const more = want.opacity - mesh.material.opacity;
+    if (more) { solidity(mesh, still.matches || Math.abs(more) < 0.01 ? want.opacity : mesh.material.opacity + more * 0.16); dirty = true }
   }
   if (dirty) { renderer.render(scene, camera); dirty = false }
 }
@@ -120,9 +155,10 @@ async function start(events) {
   model.traverse(mesh => {
     if (!mesh.isMesh) return;
     mesh.name = mesh.name.replaceAll('_', ' ');
-    mesh.material = new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide, emissiveIntensity: 0 });
+    mesh.material = new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide, transparent: true, emissiveIntensity: 0 });
     parts[mesh.name] = mesh;
     middle[mesh.name] = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3());
+    if (mesh.name !== 'tendon') scene.add(wires[mesh.name] = cage(mesh));
   });
   camera = new THREE.PerspectiveCamera(24, 1, 0.1, 30);
   camera.position.copy(place(-25, HEIGHT, FAR));
