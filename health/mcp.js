@@ -2,6 +2,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { sql, rows } from './db.js';
+import { lastSync, lastWeek } from './phone.js';
+import { createUpload, readPhoto } from './photos.js';
 
 const SCHEMA = `
   select n.nspname || '.' || c.relname as name,
@@ -14,6 +16,11 @@ const SCHEMA = `
   where c.relkind in ('r', 'p', 'v', 'm') and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_t%'
   order by 1`;
 
+// Goes out with start.
+const ALSO = `Photos are stored here now. When the user sends a picture worth keeping, call create_photo_upload and PUT the file to the link it returns. The photos table lists them (find ids with sql) and view_photo shows one, so you can compare progress pictures over time. If one of your notes says images are not stored, update it.
+Apple Health syncs from the user's iPhone into health_metrics: daily totals of steps and active energy, plus weight, resting heart rate and sleep stages. daily_health is the view to read, one row per New York day, with a night's sleep under the day they woke up. health_last_7_days is its last week. An empty value is unknown, not zero. If last_health_sync is old, say the data is stale instead of reading anything into it. Every sync overwrites its last few days, so don't correct those rows by hand. health_sync_log lists every sync and rejected request.
+The user's iPhone widget reads the next session's name from the plan note: keep a line there like "so push is next", and update it after each session.`;
+
 const reply = (data, isError = false) => ({ isError, content: [{ type: 'text', text: JSON.stringify(data) }] });
 const failed = e => reply({ error: e.message, detail: e.detail, hint: e.hint, position: e.position }, true);
 
@@ -24,13 +31,15 @@ function server() {
 
   mcp.registerTool('start', {
     title: 'Start',
-    description: 'Call this first, every conversation. Returns your instructions, the current plan and context, the names of any other notes, the time now, the last 40 entries and the database schema.',
+    description: 'Call this first, every conversation. Returns your instructions, the current plan and context, the names of any other notes, the time now, the last 40 entries, the last 7 days of Apple Health, the time it last synced and the database schema.',
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, async () => {
-    const [notes, entries, schema] = await Promise.all([
+    const [notes, entries, schema, health_last_7_days, last_health_sync] = await Promise.all([
       rows('select name, body from notes order by name'),
       rows('select * from entries order by at desc, id desc limit 40'),
       rows(SCHEMA),
+      lastWeek(),
+      lastSync(),
     ]);
     const main = ['instructions', 'plan', 'context'];
     return reply({
@@ -38,7 +47,7 @@ function server() {
         ...Object.fromEntries(main.map(name => [name, notes.find(n => n.name === name)?.body])),
         other_notes: notes.map(n => n.name).filter(n => !main.includes(n)),
       }),
-      now: new Date(), last_entries: entries, schema,
+      now: new Date(), also: ALSO, last_health_sync, health_last_7_days, last_entries: entries, schema,
     });
   });
 
@@ -76,6 +85,27 @@ The charts table is the user's dashboard on the same page, shown by position; ch
     const results = [result].flat().map(r => r.fields?.length ? r.rows : { command: r.command, rows_affected: r.rowCount });
     return reply(results.length === 1 ? results[0] : results);
   }, failed));
+
+  mcp.registerTool('create_photo_upload', {
+    title: 'Create photo upload',
+    description: 'Get a link for storing one photo. Send the image file to it as the body of a plain HTTP PUT, such as curl -T photo.jpg "<upload_url>", within 10 minutes; no login or headers needed. JPEG, PNG, WebP or HEIC, up to 20 MB. It answers with the photo\'s id. Each link stores one photo.',
+    inputSchema: {
+      kind: z.enum(['progress', 'food', 'other']),
+      note: z.string().optional().describe('What it shows, or what the user said about it'),
+      at: z.string().optional().describe('When it was taken, ISO 8601 with an offset. Defaults to now.'),
+      entry_id: z.number().int().optional().describe('The entry it belongs to, such as the meal'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, args => createUpload(args).then(reply, failed));
+
+  mcp.registerTool('view_photo', {
+    title: 'View photo',
+    description: 'See a stored photo, shrunk to at most 1200 pixels. Find ids in the photos table.',
+    inputSchema: { id: z.number().int() },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, ({ id }) => readPhoto(id, 1200).then(({ photo: { file, ...photo }, data }) => ({
+    content: [{ type: 'text', text: JSON.stringify(photo) }, { type: 'image', data: data.toString('base64'), mimeType: photo.mime_type }],
+  }), failed));
 
   return mcp;
 }

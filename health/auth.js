@@ -12,7 +12,7 @@ export const RESOURCE = `${BASE}/health/mcp`;
 const HOUR = 3600, YEAR = 365 * 24 * HOUR;
 
 const hmac = (key, text) => crypto.createHmac('sha256', key).update(String(text)).digest('base64url');
-const same = (a, b) => crypto.timingSafeEqual(Buffer.from(hmac(SECRET, a)), Buffer.from(hmac(SECRET, b)));
+export const same = (a, b) => crypto.timingSafeEqual(Buffer.from(hmac(SECRET, a)), Buffer.from(hmac(SECRET, b)));
 // Registered clients outlive a password change; everything else is tied to the password.
 const mac = (use, body) => hmac(SECRET + (use === 'client' ? '' : PASSWORD), `${use}.${body}`);
 const now = () => Math.floor(Date.now() / 1000);

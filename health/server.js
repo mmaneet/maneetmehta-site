@@ -8,6 +8,8 @@ import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middlew
 import { BASE, RESOURCE, authServerMetadata, isPassword, passwordForm, provider, resourceMetadata, sign, verify } from './auth.js';
 import { lastBackup, rows, sql, startBackups } from './db.js';
 import { handleMcp } from './mcp.js';
+import { hasToken, logSync, receiveHealth, widget } from './phone.js';
+import { findUpload, readPhoto, savePhoto, takeUpload } from './photos.js';
 
 const app = express().disable('x-powered-by');
 app.use((req, res, next) => {
@@ -19,9 +21,10 @@ app.use((req, res, next) => {
 });
 
 // Wrong passwords: 10 per address every 15 minutes. Railway's edge sets X-Real-IP.
+const guardKey = req => ipKeyGenerator(req.get('x-real-ip') || req.ip);
 const guard = rateLimit({
   windowMs: 900_000, limit: 10, skipSuccessfulRequests: true, validate: false,
-  skip: req => req.method !== 'POST', keyGenerator: req => ipKeyGenerator(req.get('x-real-ip') || req.ip),
+  skip: req => req.method !== 'POST', keyGenerator: guardKey,
 });
 
 // OAuth and MCP
@@ -34,6 +37,19 @@ app.use('/health/token', tokenHandler({ provider, rateLimit: false }));
 app.all('/health/mcp',
   requireBearerAuth({ verifier: provider, expectedResource: RESOURCE, resourceMetadataUrl: `${BASE}${RESOURCE_METADATA}/health/mcp` }),
   express.json({ limit: '20mb' }), handleMcp);
+
+// Photo uploads by the agent: the link is the key. The page's own uploads are further down.
+const photo = express.raw({ type: () => true, limit: '20mb' });
+app.put('/health/upload/:token', findUpload, photo, takeUpload);
+
+// iPhone: each has its own token. Rejected syncs are logged too, up to a limit per address.
+app.get('/health/widget', widget);
+const strangers = rateLimit({ windowMs: 900_000, limit: 30, validate: false, keyGenerator: guardKey });
+app.post('/health/apple', (req, res, next) => hasToken(req, 'APPLE_HEALTH_TOKEN') ? next() : strangers(req, res, async () => {
+  const from = /shortcut/i.test(req.get('user-agent')) ? 'from Shortcuts' : 'not from Shortcuts';
+  await logSync(false, `Rejected: ${req.get('authorization') ? 'wrong' : 'no'} token, ${from}.`);
+  res.status(401).type('text').send('Rejected: wrong or missing token.');
+}), express.text({ type: () => true, limit: '5mb' }), receiveHealth);
 
 // Page: everything below needs the cookie
 const YEAR = 365 * 24 * 3600;
@@ -63,13 +79,15 @@ app.get('/health/lifts', async (req, res) => {
   res.json({ sets, exercises });
 });
 app.get('/health/data', async (req, res) => {
-  const [entries, notes, charts, backup] = await Promise.all([
+  const [entries, notes, charts, backup, photos, syncs] = await Promise.all([
     rows('select * from entries order by at desc, id desc limit $1', [Number(req.query.entries) || 50]),
     rows('select name, body from notes order by name'),
     rows('select * from charts order by position, id'),
     lastBackup(),
+    rows("select id, (at at time zone 'America/New_York')::date as day, kind, note from photos order by at desc, id desc"),
+    rows('select at, ok, detail from health_sync_log order by at desc limit 30'),
   ]);
-  res.json({ entries, notes, charts, backup });
+  res.json({ entries, notes, charts, backup, photos, syncs });
 });
 app.get('/health/charts/:id', async (req, res) => {
   const chart = await rows('select sql from charts where id = $1', [req.params.id]);
@@ -92,6 +110,15 @@ app.put('/health/notes/:name', async (req, res) => {
   await sql('update notes set body = $2 where name = $1', [req.params.name, req.body.body]);
   res.sendStatus(204);
 });
+app.post('/health/photos', photo, async (req, res) => res.status(201).json(await savePhoto(req.body, req.query)));
+app.get('/health/photos/:id', keep, async (req, res) => {
+  const size = Number(req.query.size) || 0;
+  res.set('ETag', `"${req.params.id}-${size}"`);
+  if (req.fresh) return res.sendStatus(304);
+  const { photo, data } = await readPhoto(req.params.id, Math.min(size, 2400));
+  res.type(photo.mime_type).send(data);
+});
+app.get('/health/widget.js', (req, res) => res.type('text').sendFile('scriptable-widget.js', { root: import.meta.dirname, cacheControl: false }));
 app.use((err, req, res, next) => res.headersSent ? next(err) : res.status(err.status || 500).json({ error: err.message }));
 
 // Railway's private network is IPv6, so listen on ::

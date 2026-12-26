@@ -77,6 +77,11 @@
   .card strong { display: block; font-weight: 600; line-height: 1.3 } .card .spark { margin: .4rem 0 .25rem } .ends { display: flex; justify-content: space-between } .ends > span { display: flex; flex-direction: column; line-height: 1.35 } .ends > span:last-child { text-align: right } .ends b { font-weight: 600 }
   .tip { position: fixed; z-index: 9; pointer-events: none; font-size: .8rem; background: var(--fg); color: var(--bg); padding: .3rem .6rem; border-radius: 6px; max-width: 18rem } .tip[hidden] { display: none }
   .group { padding: .6rem 0; border-bottom: 1px solid var(--rule) } .group .chips { margin-top: .3rem }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .5rem } #grid h3 { grid-column: 1 / -1; margin: 1rem 0 0 }
+  #grid img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; background: var(--wash) } #grid a, #compare a { color: var(--muted); text-decoration: none; font-size: .8rem; line-height: 1.4; overflow-wrap: anywhere }
+  #compare { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 1rem 0 } #compare[hidden] { display: none } #compare img { display: block; width: 100%; border-radius: 6px; background: var(--wash) } #compare select { margin-bottom: .5rem }
+  select { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: .5rem .6rem; width: 100%; min-width: 0 }
+  #upload { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem } #upload input { margin: 0; min-width: 0 } #upload [name=note], #upload .button, #upload .error { grid-column: 1 / -1; margin: 0 } #upload .button { text-align: center } #upload [type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none } #upload [type=file]:focus-visible + .button { outline: 2px solid var(--accent) }
   @media (max-width: 760px) { #recovery { grid-template-columns: 1fr } #panel { min-height: 0 } #body { height: 30rem } #asof { min-width: 0; font-size: .85rem } }
 </style>
 </head>
@@ -91,9 +96,13 @@
     <div id="time"><div class="controls"><button class="button" id="play" type="button">Replay</button><input type="range" id="scrub" aria-label="Go to a day"><span id="asof" class="muted"></span><button class="section-button" id="today" type="button" hidden>today</button></div><div id="calendar"></div></div>
   </section>
   <section id="lifts" hidden><h2>Lifts</h2><div id="cards"></div></section>
+  <h2>Photos</h2>
+  <form id="upload"><select name="kind" aria-label="Kind"><option>progress</option><option>food</option><option>other</option></select><input type="date" name="day" aria-label="Day" required><input name="note" placeholder="note (optional)" aria-label="Note"><input type="file" name="files" id="files" accept="image/*" multiple><label class="button" for="files" id="pick">Add photos</label></form>
+  <div id="compare" hidden></div><div id="grid"></div><button class="button" id="older" type="button" hidden>More</button>
   <h2>Charts</h2><div id="charts"></div>
   <h2>Entries</h2><div id="entries"></div><button class="button" id="more" type="button">More</button>
   <h2>Notes</h2><div id="notes"></div>
+  <details id="syncs"></details>
   <p class="muted" id="backup"></p>
 </div></main>
 <script src="/health/chart.umd.min.js"></script>
@@ -234,6 +243,51 @@ function showNotes(notes) {
   })));
 }
 
+// Photos. Days are New York days, worked out by the server.
+const picture = (photo, size, props) => el('img', { src: `/health/photos/${photo.id}?size=${size}`, alt: [photo.kind, photo.day, photo.note].filter(Boolean).join(', '), ...props });
+const photoDay = d => day(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const newYorkDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+let shown = 60, pair = [];
+function showPhotos(photos) {
+  if (photos.error) return $('grid').replaceChildren(error(photos.error));
+  $('older').hidden = photos.length <= shown;
+  $('older').onclick = () => { shown += 120; showPhotos(photos) };
+  $('grid').replaceChildren(...groups(photos.slice(0, shown), 'day').flatMap(([d, list]) => [el('h3', {}, photoDay(d)), ...list.map(photo =>
+    el('a', { href: '/health/photos/' + photo.id, target: '_blank' }, picture(photo, 400, { loading: 'lazy' }), photo.note || photo.kind))]));
+  const progress = photos.filter(p => p.kind === 'progress');
+  $('compare').hidden = progress.length < 2;
+  if (progress.length < 2) return;
+  if (!pair.every(id => progress.some(p => p.id === id)) || !pair.length) pair = [progress.at(-1).id, progress[0].id]; // first and latest
+  $('compare').replaceChildren(...[0, 1].map(side => {
+    const photo = () => progress.find(p => p.id === pair[side]);
+    const view = () => el('a', { href: '/health/photos/' + pair[side], target: '_blank' }, picture(photo(), 1200), photo().note || '');
+    const select = el('select', { ariaLabel: side ? 'Right photo' : 'Left photo', onchange: () => { pair[side] = Number(select.value); select.nextSibling.replaceWith(view()) } },
+      ...progress.map(p => el('option', { value: p.id, selected: p.id === pair[side] }, photoDay(p.day) + (p.note ? ' · ' + p.note : ''))));
+    return el('div', {}, select, view());
+  }));
+}
+$('upload').day.value = newYorkDay();
+$('files').onchange = async () => {
+  const form = $('upload'), files = [...$('files').files], { kind, day, note } = form;
+  form.querySelector('.error')?.remove();
+  try {
+    for (const [i, file] of files.entries()) {
+      $('pick').textContent = files.length > 1 ? `Uploading ${i + 1} of ${files.length}…` : 'Uploading…';
+      const query = new URLSearchParams({ kind: kind.value, note: note.value, at: day.value && day.value !== newYorkDay() ? day.value + ' 12:00 America/New_York' : '' });
+      const res = await fetch('/health/photos?' + query, { method: 'POST', body: file });
+      if (!res.ok) throw new Error(`${file.name}: ${(await res.json().catch(() => ({}))).error || res.statusText}`);
+    }
+    note.value = ''; day.value = newYorkDay();
+  } catch (e) { form.append(error(e.message)) }
+  $('pick').textContent = 'Add photos'; $('files').value = '';
+  showPhotos((await api('data?entries=1')).photos);
+};
+function showSyncs(syncs) {
+  const good = !syncs.error && syncs.find(s => s.ok), time = at => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  $('syncs').replaceChildren(el('summary', {}, good ? `Last Apple Health sync: ${time(good.at)}` : 'No Apple Health sync yet'),
+    syncs.error ? error(syncs.error) : syncs.length ? table(syncs.map(s => ({ when: time(s.at), result: s.detail }))) : el('p', { className: 'muted' }, 'The shortcut has not reached the server.'));
+}
+
 // Run a change, then reload; on failure keep what was typed and say why.
 async function act(form, change) {
   form.querySelector('.error')?.remove();
@@ -243,7 +297,7 @@ async function act(form, change) {
 let count = 60, charts;
 async function load() {
   const data = await api('data?entries=' + count);
-  showEntries(data.entries); showNotes(data.notes); showCharts(charts = data.charts); showLifts().catch(e => { $('recovery').hidden = false; $('panel').replaceChildren(error(e.message)) });
+  showEntries(data.entries); showNotes(data.notes); showPhotos(data.photos); showSyncs(data.syncs); showCharts(charts = data.charts); showLifts().catch(e => { $('recovery').hidden = false; $('panel').replaceChildren(error(e.message)) });
   $('backup').textContent = data.backup ? `Last backup: ${data.backup}` : 'No backup yet.';
 }
 $('add').onsubmit = async e => { e.preventDefault(); const form = e.target; if (await act(form, () => api('entries', 'POST', { text: form.text.value }))) form.reset() };
