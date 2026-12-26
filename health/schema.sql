@@ -55,7 +55,7 @@ create table health_metrics (
   synced_at timestamptz not null default now(),
   unique nulls not distinct (metric, start_at, source)
 );
-comment on table health_metrics is 'Apple Health data sent by a shortcut on the user''s iPhone. Each sync resends the last days and overwrites them here. steps (count) and active_energy (kcal) are one row per day, midnight to midnight New York. weight (lb) and resting_heart_rate (bpm) are one row per reading. sleep_core, sleep_deep, sleep_rem, sleep_asleep (stage unknown), sleep_awake and sleep_in_bed are minutes per stretch. raw is the text as the phone sent it. Read it through the daily_health view.';
+comment on table health_metrics is 'Apple Health data sent by a shortcut on the user''s iPhone. Each sync resends the last days and overwrites them here. steps (count) and active_energy (kcal) are one row per day, midnight to midnight New York, with time that a watch and a phone both cover counted once as in the Health app; their raw is what each device counted by itself. weight (lb) and resting_heart_rate (bpm) are one row per reading. sleep_core, sleep_deep, sleep_rem, sleep_asleep (stage unknown), sleep_awake and sleep_in_bed are minutes per stretch. Elsewhere raw is the text as the phone sent it. Read it through the daily_health view.';
 
 create table health_sync_log (at timestamptz not null default now(), ok boolean not null, detail text not null);
 comment on table health_sync_log is 'Every request to the Apple Health endpoint in the last 60 days, rejected ones included. No row at all means the shortcut never ran.';
