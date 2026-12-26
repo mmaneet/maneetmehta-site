@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
-const { DATABASE_URL, BACKUP_DIR = '/backups' } = process.env;
+const { DATABASE_URL } = process.env;
+export const BACKUP_DIR = process.env.BACKUP_DIR || '/backups';
 export const PHOTO_DIR = `${BACKUP_DIR}/photos`;
 if (!DATABASE_URL) throw new Error('DATABASE_URL must be set');
 

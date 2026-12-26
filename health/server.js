@@ -1,12 +1,7 @@
 import express from 'express';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
-import { authorizationHandler } from '@modelcontextprotocol/sdk/server/auth/handlers/authorize.js';
-import { tokenHandler } from '@modelcontextprotocol/sdk/server/auth/handlers/token.js';
-import { clientRegistrationHandler } from '@modelcontextprotocol/sdk/server/auth/handlers/register.js';
-import { metadataHandler } from '@modelcontextprotocol/sdk/server/auth/handlers/metadata.js';
-import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
-import { BASE, RESOURCE, authServerMetadata, isPassword, passwordForm, provider, resourceMetadata, sign, verify } from './auth.js';
-import { lastBackup, rows, sql, startBackups } from './db.js';
+import { createAuth } from './auth.js';
+import { BACKUP_DIR, lastBackup, rows, sql, startBackups } from './db.js';
 import { handleMcp } from './mcp.js';
 import { hasToken, logSync, receiveHealth, widget } from './phone.js';
 import { findUpload, readPhoto, savePhoto, takeUpload } from './photos.js';
@@ -21,23 +16,13 @@ app.use((req, res, next) => {
   next();
 });
 
-// Wrong passwords: 10 per address every 15 minutes. Railway's edge sets X-Real-IP.
-const guardKey = req => ipKeyGenerator(req.get('x-real-ip') || req.ip);
-const guard = rateLimit({
-  windowMs: 900_000, limit: 10, skipSuccessfulRequests: true, validate: false,
-  skip: req => req.method !== 'POST', keyGenerator: guardKey,
+// Passkey sign-in for the page and for agents. Its files sit on the volume, where SQL can't reach.
+const auth = createAuth({ service: 'health', title: 'Health', access: 'read and change your health data', dir: `${BACKUP_DIR}/auth`, root: true });
+app.use(auth.router);
+app.all('/health/mcp', auth.requireAgent, express.json({ limit: '20mb' }), (req, res) => {
+  for (const m of [req.body].flat()) if (m?.method === 'tools/call') auth.log(req.auth.extra.name, `used ${/^\w{1,40}$/.exec(m.params?.name)?.[0] ?? 'an unknown tool'}`);
+  return handleMcp(req, res);
 });
-
-// OAuth and MCP
-const RESOURCE_METADATA = '/.well-known/oauth-protected-resource';
-app.use(['/.well-known/oauth-authorization-server/health', '/.well-known/oauth-authorization-server'], metadataHandler(authServerMetadata));
-app.use([`${RESOURCE_METADATA}/health/mcp`, RESOURCE_METADATA], metadataHandler(resourceMetadata));
-app.use('/health/register', clientRegistrationHandler({ clientsStore: provider.clientsStore, rateLimit: false }));
-app.use('/health/authorize', guard, authorizationHandler({ provider, rateLimit: false }));
-app.use('/health/token', tokenHandler({ provider, rateLimit: false }));
-app.all('/health/mcp',
-  requireBearerAuth({ verifier: provider, expectedResource: RESOURCE, resourceMetadataUrl: `${BASE}${RESOURCE_METADATA}/health/mcp` }),
-  express.json({ limit: '20mb' }), handleMcp);
 
 // Photo uploads by the agent: the link is the key. The page's own uploads are further down.
 const photo = express.raw({ type: () => true, limit: '20mb' });
@@ -45,25 +30,17 @@ app.put('/health/upload/:token', findUpload, photo, takeUpload);
 
 // iPhone: each has its own token. Rejected syncs are logged too, up to a limit per address.
 app.get('/health/widget', widget);
-const strangers = rateLimit({ windowMs: 900_000, limit: 30, validate: false, keyGenerator: guardKey });
+const strangers = rateLimit({ windowMs: 900_000, limit: 30, validate: false, keyGenerator: req => ipKeyGenerator(req.get('x-real-ip') || req.ip) }); // Railway's edge sets X-Real-IP
 app.post('/health/apple', (req, res, next) => hasToken(req, 'APPLE_HEALTH_TOKEN') ? next() : strangers(req, res, async () => {
   const from = /shortcut/i.test(req.get('user-agent')) ? 'from Shortcuts' : 'not from Shortcuts';
-  await logSync(false, `Rejected: ${req.get('authorization') ? 'wrong' : 'no'} token, ${from}.`);
+  await logSync(false, `Rejected: ${req.get('authorization') ? 'wrong' : 'no'} token, ${from}.`).catch(() => {}); // the limiter does not catch errors, so this must
   res.status(401).type('text').send('Rejected: wrong or missing token.');
 }), express.text({ type: () => true, limit: '5mb' }), receiveHealth);
 
-// Page: everything below needs the cookie
-const YEAR = 365 * 24 * 3600;
-const signIn = res => res.cookie('health', sign('page', YEAR), { path: '/health', maxAge: YEAR * 1000, httpOnly: true, secure: true, sameSite: 'lax' });
-const login = wrong => passwordForm({ title: 'Health', action: '/health/login', button: 'Sign in', wrong });
-app.post('/health/login', guard, express.urlencoded({ extended: false }), (req, res) =>
-  isPassword(req.body?.password) ? signIn(res).redirect(303, '/health') : res.status(401).send(login(true)));
-app.use('/health', (req, res, next) => {
-  if (verify('page', /(?:^|; )health=([^;]+)/.exec(req.headers.cookie)?.[1])) return next();
-  req.method === 'GET' && req.path === '/' ? res.status(401).send(login()) : res.sendStatus(401);
-}, express.json());
+// Page: everything below needs a browser signed in with the passkey
+app.use('/health', auth.requireBrowser, express.json());
 
-app.get('/health', (req, res) => signIn(res).sendFile('page.html', { root: import.meta.dirname, cacheControl: false }));
+app.get('/health', (req, res) => res.sendFile('page.html', { root: import.meta.dirname, cacheControl: false }));
 for (const file of ['chart.js/dist/chart.umd.min.js', 'chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js'])
   app.get(`/health/${file.split('/').pop()}`, (req, res) => res.sendFile(file, { root: `${import.meta.dirname}/node_modules`, maxAge: '1d' }));
 
