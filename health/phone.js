@@ -12,8 +12,16 @@ export const hasToken = (req, name) => {
 const NY = `at time zone 'America/New_York'`;
 export async function widget(req, res) {
   if (!hasToken(req, 'WIDGET_TOKEN')) return res.status(401).json({ error: 'wrong or missing token' });
-  const { day, protein_g, protein_goal_g, water_oz, steps, trained_today, sessions_this_week, next_session } = await today();
-  res.json({ day, protein_g, protein_goal_g, water_oz, steps, trained_today, sessions_this_week, next_session, at: new Date() });
+  const { day, protein_g, protein_goal_g, water_oz, steps, trained_today, sessions_this_week, next_session, workout, checks, entries } = await today();
+  const sets = entries.filter(e => e.kind === 'set'), done = {};
+  for (const { text, data } of sets) (done[data?.exercise ?? text] ??= []).push([data?.weight_lbs, data?.reps]);
+  res.json({
+    day, protein_g, protein_goal_g, water_oz, steps, trained_today, sessions_this_week, next_session, checks,
+    lifts: workout.lifts.map(({ name, weight, sets }) => ({ name, weight, sets })),
+    done_type: sets.find(e => e.data?.day_type)?.data.day_type ?? null,
+    done: Object.entries(done).map(([name, sets]) => ({ name, sets })), // sets: [lb, reps]
+    at: new Date(),
+  });
 }
 
 // Apple Health. The shortcut sends plain text: a metric's name on its own line, then its values,

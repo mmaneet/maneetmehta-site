@@ -322,8 +322,7 @@ function drawNow() {
     !over && t.workout.remark ? el('p', { className: 'muted small' }, t.workout.remark) : '',
     logged.length && !over ? el('h2', { style: 'margin-top: 1.25rem' }, 'Done so far') : '', ...logged);
 
-  // Things the plan wants every day besides protein and water, ticked once an entry mentions them.
-  const checks = t.daily.filter(d => !/protein|water/i.test(d)).map(d => [d, t.entries.some(e => JSON.stringify([e.text, e.data]).toLowerCase().includes(d.toLowerCase()))]);
+  const checks = t.checks.map(c => [c.name, c.done]);
   const extras = of('supplement').map(e => show(e.data?.name ?? e.text)).filter(name => !checks.some(([d]) => name.toLowerCase().includes(d.toLowerCase())));
   const others = t.entries.filter(e => !['set', 'food', 'water', 'supplement', 'sleep', 'photo'].includes(e.kind));
   const progress = el('div', {}, el('h2', {}, 'Progress today'),

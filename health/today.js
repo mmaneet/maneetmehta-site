@@ -21,7 +21,11 @@ export async function today() {
   // The agent keeps "so push is next" in the plan up to date. Without such a line the name is unknown.
   const { plan, ...numbers } = row;
   const next_session = /(?:^|[.,;:]|\bso\b)\s*(?:so )?([a-z][\w &+/-]{0,30}?) (?:is|comes|goes) next\b/im.exec(plan ?? '')?.[1] ?? null;
-  return { ...numbers, next_session, workout: workout(plan ?? '', next_session), daily: /^Daily:\s*([^.\n]+)/im.exec(plan ?? '')?.[1].split(/,\s*/) ?? [] };
+  // What the plan wants every day besides protein and water. Only a logged supplement ticks it: a goal may name it too.
+  const taken = row.entries.filter(e => e.kind === 'supplement').map(e => JSON.stringify([e.text, e.data]).toLowerCase());
+  const checks = (/^Daily:\s*([^.\n]+)/im.exec(plan ?? '')?.[1].split(/,\s*/) ?? []).filter(name => !/protein|water/i.test(name))
+    .map(name => ({ name, done: taken.some(t => t.includes(name.toLowerCase())) }));
+  return { ...numbers, next_session, workout: workout(plan ?? '', next_session), checks };
 }
 
 // The plan's paragraph for a session: "Name: first lift 10 3x8-10; second lift 20-25 3x10-12. A remark."
