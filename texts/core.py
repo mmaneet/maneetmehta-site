@@ -18,7 +18,7 @@ import base64, difflib, glob, gzip, hashlib, hmac, json, os, plistlib, re, sqlit
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 CHUNK = 2000  # message ids per sync chunk
 HOME = os.path.expanduser("~")
 env = lambda k, d="": (os.environ.get(k) or "").strip() if not (os.environ.get(k) or "").startswith("${") else d
