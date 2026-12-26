@@ -18,7 +18,7 @@ import base64, difflib, glob, gzip, hashlib, hmac, json, os, plistlib, re, sqlit
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 CHUNK = 2000  # message ids per sync chunk
 HOME = os.path.expanduser("~")
 env = lambda k, d="": (os.environ.get(k) or "").strip() if not (os.environ.get(k) or "").startswith("${") else d
@@ -321,7 +321,7 @@ class Mirror:
             self.drop([i for (i,) in self.chunks("SELECT id FROM msg WHERE id IN (%s)", [r["id"] for r in rows])])
             self.db.executemany("INSERT INTO msg VALUES(?,?,?,?,?,?,?,?,?,?)", msgs.values())
             self.db.executemany("INSERT INTO fts(rowid,text) VALUES(?,?)", [(m[0], m[6]) for m in msgs.values()])
-            self.db.executemany("INSERT INTO codes VALUES(?,?)", codes)
+            self.db.executemany("INSERT OR REPLACE INTO codes VALUES(?,?)", codes)  # one text can be in two threads
         return len(rows)
 
     def chunks(self, sql, ids):
@@ -345,6 +345,7 @@ class Mirror:
                 self.slice()
             threading.Thread(target=self.backfill, daemon=True).start()
         except Friendly as e: self.error = str(e); self.src = self.db = None
+        except Exception as e: self.error = "Loading messages failed: %s: %s" % (type(e).__name__, e); self.src = self.db = self.people_sig = None; log(self.error)
     def slice(self, n=10000):
         lo = max(0, self.floor - n)
         self.ingest("m.ROWID>=? AND m.ROWID<?", (lo, self.floor)); self.floor = lo
