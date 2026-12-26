@@ -1,3 +1,13 @@
 maneetmehta.com
 
 Personal website. Plain HTML, CSS, and a few lines of JavaScript, served by Caddy on Railway from the `main` branch. Analytics run on a self-hosted Umami service in the same Railway project.
+
+`health/` is a private, single-user tracker: a page at `/health` and an MCP server at `/health/mcp`, running as its own service with its own Postgres. It needs `DATABASE_URL`, `SECRET` and `PASSWORD`, and a volume at `/backups`. No personal data belongs in this repo.
+
+To restore a nightly backup, open a shell in the health service (`railway ssh -s health`) and run:
+
+```
+ls /backups
+psql "$DATABASE_URL" -c 'drop schema public cascade; create schema public'
+pg_restore --no-owner -d "$DATABASE_URL" /backups/YYYY-MM-DD.dump
+```

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health</title>
+<link rel="stylesheet" href="/style.css?v=2">
+<script>try { const t = localStorage.theme; if (t) document.documentElement.dataset.theme = t } catch {}</script>
+<style>
+  :root { --series: #257de0 #f47230 #00b894 #f2a600 #ee7fac #008a17 #6a4ce2 #ec4647 }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --series: #338ced #e76624 #00a888 #d28e05 #e24d8b #0aac23 #9887ef #eb6263 } }
+  :root[data-theme="dark"] { --series: #338ced #e76624 #00a888 #d28e05 #e24d8b #0aac23 #9887ef #eb6263 }
+  .page-shell { padding: 1.5rem 1.25rem 4rem }
+  .section-nav { margin-bottom: 1rem; justify-content: space-between }
+  .site-title { margin: 0 }
+  h2 { font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 2.5rem 0 .75rem }
+  h3 { font-size: 1rem; font-weight: 600; margin: 1.75rem 0 .5rem }
+  h4 { font-size: .85rem; font-weight: 400; margin: 0 0 .25rem; display: flex; justify-content: space-between; gap: .75rem }
+  h4 span:last-child, .muted, .meta, summary { color: var(--muted) }
+  h4 span:last-child { white-space: nowrap }
+  textarea, input, .button { font: inherit; color: var(--fg); background: none; border: 1px solid var(--rule); border-radius: 6px; padding: .5rem .75rem }
+  textarea, input { display: block; width: 100%; margin: 0 0 .5rem; font-size: 16px }
+  textarea { resize: vertical; field-sizing: content; min-height: 3.2rem }
+  .button { cursor: pointer; margin-right: .5rem }
+  .code { font-family: ui-monospace, Menlo, monospace; font-size: 14px }
+  .plot { position: relative; height: 200px }
+  .split { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1.25rem 1.5rem }
+  .split .plot { height: 110px }
+  .number { font-size: 3rem; font-weight: 600; line-height: 1.1 }
+  .number small { font-size: 1rem; font-weight: 400; color: var(--muted) }
+  .scroll { overflow: auto; max-height: 20rem }
+  table { border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums }
+  th, td { text-align: left; padding: .25rem .9rem .25rem 0; border-bottom: 1px solid var(--rule); vertical-align: top }
+  th { color: var(--muted); font-weight: 400 }
+  iframe { width: 100%; border: 0 }
+  summary { cursor: pointer; font-size: .85rem; margin: .4rem 0 }
+  .error { color: var(--muted); border-left: 3px solid #dc3c3d; padding-left: .75rem; overflow-wrap: anywhere }
+  .entry { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--rule); padding: .6rem 0; cursor: pointer; overflow-wrap: anywhere; white-space: pre-line }
+  .meta { font-size: .8rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+  form { padding: .75rem 0 }
+</style>
+</head>
+<body>
+<main class="page-shell"><div class="content-block wide">
+  <nav class="section-nav"><span class="site-title">Health</span>
+    <button class="section-button theme-toggle" id="theme" type="button"><span class="when-light">dark mode</span><span class="when-dark">light mode</span></button></nav>
+  <form id="add"><textarea name="text" placeholder="anything" aria-label="New entry" required></textarea><button class="button">Save</button></form>
+  <div id="charts"></div>
+  <h2>Entries</h2><div id="entries"></div><button class="button" id="more" type="button">More</button>
+  <h2>Notes</h2><div id="notes"></div>
+  <p class="muted" id="backup"></p>
+</div></main>
+<script src="/health/chart.umd.min.js"></script>
+<script src="/health/chartjs-adapter-date-fns.bundle.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+// Everything from the database goes in as text, never as HTML.
+const el = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e };
+const api = async (path, method = 'GET', body) => {
+  const res = await fetch('/health/' + path, { method, headers: body && { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (res.status === 401) location.reload();
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+  return res.status === 204 ? null : res.json();
+};
+const error = message => el('p', { className: 'error' }, message);
+const show = v => v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+const isDate = v => /^\d{4}-\d\d-\d\d/.test(v);
+const day = v => new Date(String(v).length === 10 ? v + 'T00:00' : v);
+const shortDay = v => isDate(v) ? day(v).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : show(v);
+const merge = (a, b) => { for (const k in b) a[k] = b[k]?.constructor === Object && a[k]?.constructor === Object ? merge(a[k], b[k]) : b[k]; return a };
+const groups = (rows, column) => Object.entries(Object.groupBy(rows, r => show(r[column])));
+
+// Charts
+const table = rows => el('div', { className: 'scroll' }, el('table', {},
+  el('tr', {}, ...Object.keys(rows[0]).map(k => el('th', {}, k))),
+  ...rows.map(r => el('tr', {}, ...Object.values(r).map(v => el('td', {}, show(v)))))));
+
+function plot(type, rows, o, all = rows) {
+  const columns = Object.keys(rows[0]), x = o.x || columns[0];
+  const ys = o.y ? [o.y].flat() : columns.filter(c => ![x, o.series, o.split, o.label].includes(c) && rows.some(r => typeof r[c] === 'number'));
+  const lines = o.series ? groups(rows, o.series).map(([name, rs]) => [name, rs, ys[0]]) : ys.map(y => [y, rows, y]);
+  const colors = css('--series').split(' '), muted = css('--muted'), rule = css('--rule'), bg = css('--bg');
+  const time = type === 'line' && isDate(rows[0][x]);
+  const times = time ? all.map(r => +day(r[x])).sort((a, b) => a - b) : []; // split charts share one date range
+  const canvas = el('canvas', { role: 'img', ariaLabel: `${type} chart of ${ys.join(', ')} by ${x}` });
+  const config = {
+    type,
+    data: {
+      ...(!time && { labels: [...new Set(rows.map(r => shortDay(r[x])))] }),
+      datasets: lines.map(([label, rs, y], i) => ({
+        label, data: rs.map(r => ({ x: time ? +day(r[x]) : shortDay(r[x]), y: r[y], row: r })),
+        borderColor: colors[i] || muted, backgroundColor: colors[i] || muted, pointBorderColor: bg,
+        ...(type === 'bar' ? { maxBarThickness: 24, borderRadius: 4 } : { borderWidth: 2, pointRadius: o.split ? 2 : 4, pointHoverRadius: 5, pointBorderWidth: o.split ? 0 : 2, spanGaps: true }),
+      })),
+    },
+    options: {
+      maintainAspectRatio: false, animation: false, color: muted, interaction: { mode: 'nearest', axis: 'x', intersect: false },
+      scales: {
+        x: { ...(time && { type: 'time', min: times[0], max: times.at(-1), time: { minUnit: 'day', tooltipFormat: 'PP', displayFormats: { month: 'MMM yy' } } }), grid: { display: false }, border: { color: rule }, ticks: { color: muted, maxRotation: 0, autoSkipPadding: 16 } },
+        y: { beginAtZero: type === 'bar', grace: type === 'bar' ? 0 : '10%', grid: { color: rule }, border: { display: false }, ticks: { color: muted, precision: 0, maxTicksLimit: 5 } },
+      },
+      plugins: {
+        legend: { display: lines.length > 1, labels: { color: muted, boxWidth: 12, boxHeight: type === 'bar' ? 12 : 2 } },
+        tooltip: { displayColors: lines.length > 1, callbacks: o.label && { label: p => show(p.raw.row[o.label]) } },
+      },
+    },
+  };
+  // Chart.js measures its parent, so draw once the canvas is on the page.
+  requestAnimationFrame(() => { try { new Chart(canvas, merge(config, o.chart)) } catch (e) { canvas.parentNode.replaceWith(error(e.message)) } });
+  return el('div', { className: 'plot' }, canvas);
+}
+
+function draw({ type, options }, rows) {
+  const o = options || {};
+  if (rows.error) return [error(rows.error)];
+  if (type === 'html') {
+    const { bg, fg, muted, rule } = { bg: css('--bg'), fg: css('--fg'), muted: css('--muted'), rule: css('--rule') };
+    const data = JSON.stringify(rows).replaceAll('<', '\\u003c');
+    // No allow-same-origin: the frame can run scripts but cannot reach this page, its cookie or its API.
+    return [el('iframe', { sandbox: 'allow-scripts', height: o.height || 240, srcdoc: `<!doctype html><meta charset="utf-8"><style>:root{--bg:${bg};--fg:${fg};--muted:${muted};--rule:${rule}}body{margin:0;background:${bg};color:${fg};font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}</style><script>const rows=${data}<\/script>${o.html ?? show(Object.values(rows[0] || {})[0])}` })];
+  }
+  if (!rows.length) return [el('p', { className: 'muted' }, 'Nothing yet.')];
+  if (type === 'number') return [el('div', { className: 'number' }, show(Object.values(rows[0])[0]), ' ', el('small', {}, o.unit || ''))];
+  if (type === 'table') return [table(rows)];
+  const body = !o.split ? plot(type, rows, o) : el('div', { className: 'split' }, ...groups(rows, o.split).map(([name, rs]) =>
+    el('div', {}, el('h4', {}, el('span', {}, name), el('span', {}, show(rs.at(-1)[o.label || [o.y].flat()[0]]))), plot(type, rs, o, rows))));
+  return [body, el('details', {}, el('summary', {}, 'data'), table(rows))];
+}
+
+async function showCharts(charts) {
+  if (charts.error) return $('charts').replaceChildren(error(charts.error));
+  $('charts').replaceChildren(...charts.map(chart => {
+    const body = el('div', {});
+    api('charts/' + chart.id).then(rows => draw(chart, rows)).catch(e => [error(e.message)]).then(nodes => body.replaceChildren(...nodes));
+    return el('section', {}, el('h3', {}, show(chart.title)), body);
+  }));
+}
+
+// Entries
+const localTime = at => { const d = new Date(at); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) };
+function editEntry(row, entry) {
+  const at = localTime(entry.at);
+  const form = el('form', {},
+    el('textarea', { name: 'text', ariaLabel: 'Text', value: entry.text }), el('input', { name: 'kind', ariaLabel: 'Kind', value: entry.kind }),
+    el('input', { name: 'at', type: 'datetime-local', ariaLabel: 'When', value: at, required: true }),
+    el('textarea', { name: 'data', ariaLabel: 'Data (JSON)', className: 'code', value: JSON.stringify(entry.data, null, 1) }),
+    el('button', { className: 'button' }, 'Save'),
+    el('button', { className: 'button', type: 'button', onclick: () => confirm('Delete this entry?') && act(form, () => api('entries/' + entry.id, 'DELETE')) }, 'Delete'),
+    el('button', { className: 'button', type: 'button', onclick: () => form.replaceWith(row) }, 'Cancel'));
+  form.onsubmit = e => { e.preventDefault(); act(form, () => api('entries/' + entry.id, 'PUT', {
+    text: form.text.value, kind: form.kind.value, at: form.at.value === at ? entry.at : new Date(form.at.value), data: JSON.parse(form.data.value),
+  })) };
+  row.replaceWith(form);
+}
+function showEntries(entries) {
+  if (entries.error) return $('entries').replaceChildren(error(entries.error));
+  $('more').hidden = entries.length < count;
+  $('entries').replaceChildren(...groups(entries.map(e => ({ ...e, day: new Date(e.at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) })), 'day').flatMap(([day, list]) => [
+    el('h3', {}, day),
+    ...list.map(({ day, ...entry }) => {
+      const { id, at, kind, text, data, ...rest } = entry; // rest: columns the agent added
+      const fields = data?.constructor === Object ? { ...data, ...rest } : { data, ...rest };
+      const meta = [kind, ...Object.entries(fields).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${show(v)}`)].join(' · ');
+      const row = el('button', { className: 'entry', type: 'button', onclick: () => editEntry(row, entry) }, show(text), el('span', { className: 'meta' }, meta));
+      return row;
+    })]));
+}
+
+// Notes
+function showNotes(notes) {
+  $('notes').replaceChildren(...(notes.error ? [error(notes.error)] : notes.map(({ name, body }) => {
+    const form = el('form', {}, el('textarea', { name: 'body', ariaLabel: name, value: body }), el('button', { className: 'button' }, 'Save'));
+    form.onsubmit = e => { e.preventDefault(); act(form, () => api('notes/' + encodeURIComponent(name), 'PUT', { body: form.body.value })) };
+    return el('details', {}, el('summary', {}, name), form);
+  })));
+}
+
+// Run a change, then reload; on failure keep what was typed and say why.
+async function act(form, change) {
+  form.querySelector('.error')?.remove();
+  try { await change(); await load() } catch (e) { form.append(error(e.message)); return false }
+  return true;
+}
+let count = 50, charts;
+async function load() {
+  const data = await api('data?entries=' + count);
+  showEntries(data.entries); showNotes(data.notes); showCharts(charts = data.charts);
+  $('backup').textContent = data.backup ? `Last backup: ${data.backup}` : 'No backup yet.';
+}
+$('add').onsubmit = async e => { e.preventDefault(); const form = e.target; if (await act(form, () => api('entries', 'POST', { text: form.text.value }))) form.reset() };
+$('more').onclick = () => { count += 100; load() };
+const dark = matchMedia('(prefers-color-scheme: dark)');
+$('theme').onclick = () => {
+  const next = (document.documentElement.dataset.theme || (dark.matches ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.theme = next } catch {}
+  showCharts(charts);
+};
+dark.onchange = () => showCharts(charts);
+load().catch(e => $('charts').replaceChildren(error(e.message)));
+</script>
+</body>
+</html>

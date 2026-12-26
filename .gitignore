@@ -1,0 +1,6 @@
+# This repo is public: no personal data, secrets or dumps, ever.
+.env*
+*.csv
+*.dump
+/health/private/
+node_modules/
