@@ -19,7 +19,8 @@ const SCHEMA = `
 // Goes out with start.
 const ALSO = `Photos are stored here now. When the user sends a picture worth keeping, call create_photo_upload and PUT the file to the link it returns. The photos table lists them (find ids with sql) and view_photo shows one, so you can compare progress pictures over time. If one of your notes says images are not stored, update it.
 Apple Health syncs from the user's iPhone into health_metrics: daily totals of steps and active energy, plus weight, resting heart rate and sleep stages. daily_health is the view to read, one row per New York day, with a night's sleep under the day they woke up. health_last_7_days is its last week. An empty value is unknown, not zero. If last_health_sync is old, say the data is stale instead of reading anything into it. Every sync overwrites its last few days, so don't correct those rows by hand. health_sync_log lists every sync and rejected request.
-The user's iPhone widget reads the next session's name from the plan note: keep a line there like "so push is next", and update it after each session.`;
+The user's iPhone widget reads the next session's name from the plan note: keep a line there like "so push is next", and update it after each session.
+The top of the health page shows that session's paragraph from the plan as today's lifts. Keep one paragraph per session, its lifts split by semicolons: "Name: first lift 10 3x8-10; second lift 20-25 3x10-12." It also reads "Daily: one thing, another thing." and ticks off what is logged that day.`;
 
 const reply = (data, isError = false) => ({ isError, content: [{ type: 'text', text: JSON.stringify(data) }] });
 const failed = e => reply({ error: e.message, detail: e.detail, hint: e.hint, position: e.position }, true);

@@ -20,6 +20,12 @@
   .page-shell { padding: 1.5rem 1.25rem 4rem }
   .section-nav { margin-bottom: 1rem; justify-content: space-between }
   .site-title { margin: 0 } .arm { width: 1.5em; height: 1.5em; vertical-align: -.35em; margin-right: .4em }
+  #now h1 { font-size: clamp(1.7rem, 6vw, 2.25rem); line-height: 1.2; margin: 1.25rem 0 .2rem } #now > p { margin: 0 }
+  #today-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.5rem 3rem; margin: 1.5rem 0 2.5rem }
+  #now h2 { margin: 0 0 .5rem } #now h3 { font-size: 1.25rem; margin: 0 } #now h3 + p { margin: 0 0 .6rem }
+  .plan { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .45rem 0; border-top: 1px solid var(--rule); line-height: 1.35 } .plan > span:last-child { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums } .plan .small { display: block }
+  .meter { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--fg) 10%, var(--bg)); overflow: hidden; margin: .3rem 0 1.1rem } .meter i { display: block; height: 100%; border-radius: 4px; background: var(--l1) }
+  .big { font-size: 1.9rem; font-weight: 600; line-height: 1.2 } .big small { font-size: 1rem; font-weight: 400; color: var(--muted) }
   h2 { font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 2.5rem 0 .75rem }
   h3 { font-size: 1rem; font-weight: 600; margin: 1.75rem 0 .5rem }
   h4 { font-size: .85rem; font-weight: 400; margin: 0 0 .25rem; display: flex; justify-content: space-between; gap: .75rem }
@@ -85,13 +91,14 @@
   #compare { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 1rem 0 } #compare[hidden] { display: none } #compare img { display: block; width: 100%; border-radius: 6px; background: var(--wash) } #compare select { margin-bottom: .5rem }
   select { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: .5rem .6rem; width: 100%; min-width: 0 }
   #upload { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem } #upload input { margin: 0; min-width: 0 } #upload [name=note], #upload .button, #upload .error { grid-column: 1 / -1; margin: 0 } #upload .button { text-align: center } #upload [type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none } #upload [type=file]:focus-visible + .button { outline: 2px solid var(--accent) }
-  @media (max-width: 760px) { #recovery { grid-template-columns: 1fr } #panel { min-height: 0 } #body { height: 30rem } #asof { min-width: 0; font-size: .85rem } }
+  @media (max-width: 760px) { #recovery, #today-grid { grid-template-columns: 1fr } #panel { min-height: 0 } #body { height: 30rem } #asof { min-width: 0; font-size: .85rem } }
 </style>
 </head>
 <body>
 <main class="page-shell"><div class="content-block wide">
   <nav class="section-nav"><span class="site-title"><svg class='arm' aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><path fill='#8f1022' d='M15.977 9.36h3.789c.114-.191.147-.439.058-.673l-3.846-4.705V9.36z'/><path fill='#ea3a45' d='M12.804 22.277c-.057-.349-.124-.679-.206-.973-.62-2.223-1.14-3.164-.918-5.494.29-1.584.273-4.763 4.483-4.268 1.112.131 2.843.927 3.834.91.567-.01.98-1.157 1.017-1.539.051-.526-.865-1.42-1.248-1.554-.383-.134-2.012-.631-2.681-.824-1.039-.301-.985-1.705-1.051-2.205-.031-.235.084-.467.294-.591.21-.124.375-.008.579.125l.885.648c.497.426-.874 1.24-.503 1.376 0 0 1.755.659 2.507.796.412.075 1.834-1.529 1.917-2.47.065-.74-3.398-4.083-5.867-5.381-.868-.456-1.377-.721-1.949-.694-.683.032-.898.302-1.748 1.03C8.302 4.46 4.568 11.577 4.02 13.152c-2.246 6.461-2.597 9.865-2.677 11.788-.049.59-.076 1.177-.076 1.758.065 0-1 5 0 6s5.326 1 5.326 1c10 3.989 28.57 2.948 28.57-7.233 0-12.172-18.813-10.557-22.359-4.188z'/><path fill='#8f1022' d='M20.63 32.078c-3.16-.332-5.628-1.881-5.767-1.97-.465-.297-.601-.913-.305-1.379s.913-.603 1.38-.308c.04.025 4.003 2.492 7.846 1.467 2.125-.566 3.867-2.115 5.177-4.601.258-.49.866-.676 1.351-.419.488.257.676.862.419 1.351-1.585 3.006-3.754 4.893-6.447 5.606-1.257.332-2.502.374-3.654.253z'/></svg>Health</span>
     <button class="section-button theme-toggle" id="theme" type="button"><span class="when-light">dark mode</span><span class="when-dark">light mode</span></button></nav>
+  <section id="now"></section>
   <section id="recovery" hidden>
     <div id="stage"><div id="body"></div><div id="views"><button class="chip" id="front" type="button">Front</button><button class="chip" id="back" type="button">Back</button><span class="muted small">Drag to turn, tap a muscle. <a class="muted" href="/health/body.LICENSE.md">Z-Anatomy, CC BY-SA</a></span></div></div>
     <div id="panel"></div>
@@ -292,6 +299,50 @@ function showSyncs(syncs) {
     syncs.error ? error(syncs.error) : syncs.length ? table(syncs.map(s => ({ when: time(s.at), result: s.detail }))) : el('p', { className: 'muted' }, 'The shortcut has not reached the server.'));
 }
 
+// The greeting goes by the phone's clock, the numbers by the New York day they are logged under.
+let now;
+function drawNow() {
+  const hour = new Date().getHours(), t = now, part = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : 'evening';
+  const top = [el('h1', {}, `Good ${part}, Maneet.`), el('p', { className: 'muted' }, `Today is ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}.`)];
+  if (!t) return $('now').replaceChildren(...top);
+  const of = kind => t.entries.filter(e => e.kind === kind), sets = of('set'), done = sets.find(e => e.data?.day_type)?.data.day_type, next = t.next_session;
+  const same = done && next && next.toLowerCase().endsWith(done.toLowerCase()), last = t.last_session;
+  const stat = (label, value, unit = '') => el('div', {}, el('span', { className: 'muted small' }, label), el('b', {}, value === null ? '–' : Number(value).toLocaleString('en-US') + unit));
+
+  // Still the planned session, or already past it: then what was done comes first and the next one is only named.
+  const over = sets.length && !same, plan = over ? [] : t.workout.lifts;
+  const logged = Object.entries(Object.groupBy(sets, e => show(e.data?.exercise ?? e.text))).map(([name, list]) =>
+    el('div', { className: 'plan' }, el('span', {}, name), el('span', {}, list.map(e => `${e.data?.weight_lbs ?? ''} × ${e.data?.reps ?? ''}`).join(', '))));
+  const lifts = el('div', {}, el('h2', {}, over ? 'Trained today' : "Today's lifts"),
+    el('h3', {}, over ? `${cap(done ?? 'Session')} done` : next ? cap(next) : 'No session planned'),
+    el('p', { className: 'muted small' }, over ? `${plural(sets.length, 'set')}${next ? `. Next: ${next}` : ''}` : last ? `Last session: ${last.type ? last.type + ', ' : ''}${ago(gap(last.day, t.day))}` : ''),
+    ...plan.map(l => el('div', { className: 'plan' }, el('span', {}, cap(l.name), l.detail ? el('span', { className: 'muted small' }, l.detail) : ''), el('span', {}, l.weight ? el('b', {}, l.weight + ' lb') : '', el('span', { className: 'muted' }, (l.weight ? '  ' : '') + l.sets)))),
+    !over && next && !plan.length ? el('p', { className: 'muted' }, /rest/i.test(next) ? 'Rest day.' : `No lifts set for ${next} yet.`) : '',
+    !over && t.workout.remark ? el('p', { className: 'muted small' }, t.workout.remark) : '',
+    logged.length && !over ? el('h2', { style: 'margin-top: 1.25rem' }, 'Done so far') : '', ...logged);
+
+  // Things the plan wants every day besides protein and water, ticked once an entry mentions them.
+  const checks = t.daily.filter(d => !/protein|water/i.test(d)).map(d => [d, t.entries.some(e => JSON.stringify([e.text, e.data]).toLowerCase().includes(d.toLowerCase()))]);
+  const extras = of('supplement').map(e => show(e.data?.name ?? e.text)).filter(name => !checks.some(([d]) => name.toLowerCase().includes(d.toLowerCase())));
+  const others = t.entries.filter(e => !['set', 'food', 'water', 'supplement', 'sleep', 'photo'].includes(e.kind));
+  const progress = el('div', {}, el('h2', {}, 'Progress today'),
+    el('div', { className: 'muted small' }, 'Protein'), el('div', { className: 'big' }, t.protein_g ?? '–', el('small', {}, ` / ${t.protein_goal_g} g`)),
+    el('div', { className: 'meter' }, el('i', { style: `width:${Math.min(100, 100 * (t.protein_g ?? 0) / t.protein_goal_g)}%` })),
+    el('div', { className: 'stats' }, stat('Water', t.water_oz, ' oz'), stat('Steps', t.steps), stat('Sleep', t.sleep_hours, ' h'), stat('Sessions / week', t.sessions_this_week),
+      ...[['Active calories', t.active_kcal], ['Calories eaten', t.calories], ['Weight', t.weight_lb, ' lb'], ['Resting heart rate', t.resting_heart_rate]].filter(([, v]) => v !== null).map(s => stat(...s))),
+    checks.length || extras.length ? el('div', { className: 'chips' }, ...checks.map(([d, ok]) => el('span', { className: 'chip' + (ok ? '' : ' muted') }, `${ok ? '✓' : '○'} ${cap(d)}${ok ? '' : ', not logged'}`)), ...extras.map(n => el('span', { className: 'chip' }, '✓ ' + cap(n)))) : '',
+    others.length ? el('p', { className: 'small' }, 'Also logged: ', others.map(e => show(e.text)).join(' · ')) : '',
+    t.synced_at ? el('p', { className: 'muted small' }, `Apple Health as of ${new Date(t.synced_at).toLocaleString('en-US', { ...(iso(new Date(t.synced_at)) === iso(new Date()) ? {} : { month: 'short', day: 'numeric' }), hour: 'numeric', minute: '2-digit' })}`) : '',
+    t.day === iso(new Date()) ? '' : el('p', { className: 'muted small' }, `Logging runs on New York time, so these numbers are for ${shortDay(t.day)}.`));
+  $('now').replaceChildren(...top, el('div', { id: 'today-grid' }, lifts, progress));
+}
+async function showNow() {
+  drawNow();
+  try { now = await api('today'); drawNow() } catch (e) { $('now').append(error(e.message)) }
+}
+// Opening the Home Screen app again does not reload the page, so bring this part up to date.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) showNow() });
+
 // Run a change, then reload; on failure keep what was typed and say why.
 async function act(form, change) {
   form.querySelector('.error')?.remove();
@@ -300,6 +351,7 @@ async function act(form, change) {
 }
 let count = 60, charts;
 async function load() {
+  showNow();
   const data = await api('data?entries=' + count);
   showEntries(data.entries); showNotes(data.notes); showPhotos(data.photos); showSyncs(data.syncs); showCharts(charts = data.charts); showLifts().catch(e => { $('recovery').hidden = false; $('panel').replaceChildren(error(e.message)) });
   $('backup').textContent = data.backup ? `Last backup: ${data.backup}` : 'No backup yet.';

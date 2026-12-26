@@ -10,6 +10,7 @@ import { lastBackup, rows, sql, startBackups } from './db.js';
 import { handleMcp } from './mcp.js';
 import { hasToken, logSync, receiveHealth, widget } from './phone.js';
 import { findUpload, readPhoto, savePhoto, takeUpload } from './photos.js';
+import { today } from './today.js';
 
 const app = express().disable('x-powered-by');
 app.use((req, res, next) => {
@@ -71,6 +72,7 @@ const keep = (req, res, next) => { res.set('Cache-Control', 'private, no-cache')
 for (const file of ['body.glb', 'body.LICENSE.md', 'body3d.js', 'lifts.js']) app.get(`/health/${file}`, keep, (req, res) => res.sendFile(file, { root: import.meta.dirname, cacheControl: false }));
 app.use('/health/three', keep, express.static(`${import.meta.dirname}/node_modules/three`, { cacheControl: false }));
 
+app.get('/health/today', async (req, res) => res.json(await today()));
 app.get('/health/lifts', async (req, res) => {
   const [sets, exercises] = await Promise.all([
     rows("select id, at, data from entries where kind = 'set' and data ? 'exercise' order by at, id"),

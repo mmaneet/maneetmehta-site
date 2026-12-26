@@ -2,6 +2,7 @@
 // the Apple Health shortcut writes to health_metrics. Neither token opens anything else.
 import { same } from './auth.js';
 import { rows, sql } from './db.js';
+import { today } from './today.js';
 
 export const hasToken = (req, name) => {
   const token = process.env[name], given = (req.get('authorization') || '').replace(/^\s*bearer\s+/i, '').trim();
@@ -11,22 +12,8 @@ export const hasToken = (req, name) => {
 const NY = `at time zone 'America/New_York'`;
 export async function widget(req, res) {
   if (!hasToken(req, 'WIDGET_TOKEN')) return res.status(401).json({ error: 'wrong or missing token' });
-  const { rows: [today] } = await sql(`
-    with t as (select (now() ${NY})::date as day),
-    logged as (select (at ${NY})::date as day, kind, data from entries where at > now() - interval '9 days')
-    select t.day,
-      (select round(sum(substring(data->>'protein_g' from '-?[0-9]+[.]?[0-9]*')::numeric)) from logged where logged.day = t.day) as protein_g,
-      150 as protein_goal_g,
-      (select round(sum(substring(data->>'water_oz' from '-?[0-9]+[.]?[0-9]*')::numeric)) from logged where logged.day = t.day) as water_oz,
-      (select steps from daily_health where daily_health.day = t.day) as steps,
-      exists (select from logged where kind = 'set' and logged.day = t.day) as trained_today,
-      (select nullif(count(distinct logged.day), 0) from logged where kind = 'set' and logged.day between date_trunc('week', t.day)::date and t.day) as sessions_this_week,
-      (select body from notes where name = 'plan') as plan
-    from t`);
-  // The agent keeps "so push is next" in the plan up to date. Without such a line the name is unknown.
-  const { plan, ...numbers } = today;
-  const next = /(?:^|[.,;:]|\bso\b)\s*(?:so )?([a-z][\w &+/-]{0,30}?) (?:is|comes|goes) next\b/im.exec(plan ?? '')?.[1] ?? null;
-  res.json({ ...numbers, next_session: next, at: new Date() });
+  const { day, protein_g, protein_goal_g, water_oz, steps, trained_today, sessions_this_week, next_session } = await today();
+  res.json({ day, protein_g, protein_goal_g, water_oz, steps, trained_today, sessions_this_week, next_session, at: new Date() });
 }
 
 // Apple Health. The shortcut sends plain text: a metric's name on its own line, then its values,
