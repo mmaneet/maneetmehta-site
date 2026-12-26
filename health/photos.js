@@ -28,16 +28,18 @@ export async function savePhoto(buffer, { kind, note, at, entry_id }) {
     if (/^ftyp/.test(brands) && /hei[cxms]|hev[cxms]/.test(brands)) buffer = await fromHeic(buffer);
     const { format } = await sharp(buffer).metadata();
     if (!['jpeg', 'png', 'webp'].includes(format)) throw new Error(format);
-    // Turned upright and written afresh: sharp drops all metadata, so no location survives.
-    image = await sharp(buffer, { failOn: 'error' }).autoOrient().toFormat(format, format === 'png' ? {} : { quality: 90 }).toBuffer({ resolveWithObject: true });
+    // Turned upright, shrunk and written afresh as a small JPEG, to go easy on the volume.
+    // sharp drops all metadata, so no location survives.
+    image = await sharp(buffer, { failOn: 'error' }).autoOrient().resize(2048, 2048, { fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#fff' }).jpeg({ quality: 78, mozjpeg: true }).toBuffer({ resolveWithObject: true });
   } catch { refuse(415, 'Not a readable JPEG, PNG, WebP or HEIC image') }
-  const { data, info } = image, file = `${crypto.randomUUID()}.${info.format}`;
+  const { data, info } = image, file = `${crypto.randomUUID()}.jpg`;
   await fs.mkdir(PHOTO_DIR, { recursive: true });
   await fs.writeFile(`${PHOTO_DIR}/${file}`, data);
   const { rows: [photo] } = await sql(
     `insert into photos (at, kind, note, entry_id, file, mime_type) values (coalesce($1, now()), $2, $3, $4, $5, $6) returning id, at, kind, note, entry_id`,
-    [at || null, kind || 'other', note || null, entry_id || null, file, `image/${info.format}`]);
-  return { ...photo, width: info.width, height: info.height };
+    [at || null, kind || 'other', note || null, entry_id || null, file, 'image/jpeg']);
+  return { ...photo, width: info.width, height: info.height, bytes: info.size };
 }
 
 // The row, plus the image: as stored, or shrunk to fit size pixels.
