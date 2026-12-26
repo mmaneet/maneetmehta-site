@@ -89,7 +89,6 @@
 <main class="page-shell"><div class="content-block wide">
   <nav class="section-nav"><span class="site-title">Health</span>
     <button class="section-button theme-toggle" id="theme" type="button"><span class="when-light">dark mode</span><span class="when-dark">light mode</span></button></nav>
-  <form id="add"><textarea name="text" placeholder="anything" aria-label="New entry" required></textarea><button class="button">Save</button></form>
   <section id="recovery" hidden>
     <div id="stage"><div id="body"></div><div id="views"><button class="chip" id="front" type="button">Front</button><button class="chip" id="back" type="button">Back</button><span class="muted small">Drag to turn, tap a muscle. <a class="muted" href="/health/body.LICENSE.md">Z-Anatomy, CC BY-SA</a></span></div></div>
     <div id="panel"></div>
@@ -104,6 +103,8 @@
   <h2>Notes</h2><div id="notes"></div>
   <details id="syncs"></details>
   <p class="muted" id="backup"></p>
+  <h2>Quick log</h2>
+  <form id="add"><textarea name="text" placeholder="anything" aria-label="New entry" required></textarea><button class="button">Save</button></form>
 </div></main>
 <script src="/health/chart.umd.min.js"></script>
 <script src="/health/chartjs-adapter-date-fns.bundle.min.js"></script>
