@@ -6,4 +6,6 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY . .
 ENV TZ=America/New_York PYTHONDONTWRITEBYTECODE=1
+# Railway bills memory by the minute: collect short-lived objects often and keep two malloc arenas, not one per core
+ENV NODE_OPTIONS="--max-old-space-size=512 --max-semi-space-size=1" MALLOC_ARENA_MAX=2
 CMD ["node", "server.js"]

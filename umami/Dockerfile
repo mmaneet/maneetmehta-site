@@ -118,5 +118,6 @@ ENV PORT=3000
 CMD ["sh", "scripts/start-docker.sh"]
 
 # Railway's private network is IPv6-only and start-docker.sh pins HOSTNAME=0.0.0.0,
-# so run the same steps with a dual-stack listen address instead.
-CMD ["sh", "-c", "export PATH=\"$PWD/node_modules/.bin:$PATH\" && node scripts/check-db.js && node scripts/update-tracker.js && HOSTNAME=:: exec node server.js"]
+# so run the same steps with a dual-stack listen address instead. The two limits keep its
+# memory, which Railway bills by the minute, from growing far past what it needs.
+CMD ["sh", "-c", "export PATH=\"$PWD/node_modules/.bin:$PATH\" && node scripts/check-db.js && node scripts/update-tracker.js && HOSTNAME=:: exec node --max-old-space-size=256 --max-semi-space-size=2 server.js"]
